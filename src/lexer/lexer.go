@@ -95,7 +95,6 @@ func (l *Lexer) NextToken() token.Token {
 
 	l.readChar()
 	return tok
-
 }
 
 func isLetter(ch byte) bool {
@@ -137,4 +136,4 @@ func (l *Lexer) peekChar() byte {
 	}
 }
 
-//TODO: Add unicode and emojis support
+// TODO: Add unicode and emojis support
