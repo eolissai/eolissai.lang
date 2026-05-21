@@ -131,6 +131,31 @@ func testIdentifier(t *testing.T, exp ast.Expression, value string) bool {
 	return true
 }
 
+func testBooleanLiteral(t *testing.T, exp ast.Expression, value bool) bool {
+	bo, ok := exp.(*ast.Boolean)
+	if !ok {
+		t.Errorf("exp not *ast.Boolean. got=%T", exp)
+		return false
+	}
+
+	if bo.Value != value {
+		t.Errorf("bo.Value not %t. got=%t", value, bo.Value)
+		return false
+	}
+
+	expectedLiteral := "ntiyiso"
+	if !value {
+		expectedLiteral = "mavunwa"
+	}
+
+	if bo.TokenLiteral() != expectedLiteral {
+		t.Errorf("bo.TokenLiteral not %s. got=%s", expectedLiteral, bo.TokenLiteral())
+		return false
+	}
+
+	return true
+}
+
 func testLiteralExpression(t *testing.T,
 	exp ast.Expression,
 	expected interface{},
@@ -142,6 +167,8 @@ func testLiteralExpression(t *testing.T,
 		return testIntegerLiteral(t, exp, v)
 	case string:
 		return testIdentifier(t, exp, v)
+	case bool:
+		return testBooleanLiteral(t, exp, v)
 	}
 
 	t.Errorf("type of exp not handled. got=%T", exp)
@@ -236,10 +263,12 @@ func TestIntegerLiteralExpression(t *testing.T) {
 
 func TestParsingPrefixExpressions(t *testing.T) {
 	prefixTests := []struct {
-		input        string
-		operator     string
-		integerValue int64
+		input    string
+		operator string
+		value    interface{}
 	}{
+		{"!ntiyiso;", "!", true},
+		{"!mavunwa;", "!", false},
 		{"!5;", "!", 5},
 		{"-15", "-", 15},
 	}
@@ -260,6 +289,7 @@ func TestParsingPrefixExpressions(t *testing.T) {
 		}
 
 		exp, ok := stmt.Expression.(*ast.PrefixExpression)
+
 		if !ok {
 			t.Fatalf("stmt is not ast.PrefixExpression. got=%T", stmt.Expression)
 		}
@@ -268,7 +298,7 @@ func TestParsingPrefixExpressions(t *testing.T) {
 			t.Fatalf("exp.Operator is not '%s'. got=%s", tt.operator, exp.Operator)
 		}
 
-		if !testIntegerLiteral(t, exp.Right, tt.integerValue) {
+		if !testLiteralExpression(t, exp.Right, tt.value) {
 			return
 		}
 	}
@@ -297,10 +327,13 @@ func testIntegerLiteral(t *testing.T, il ast.Expression, value int64) bool {
 func TestParsingInfixExpressions(t *testing.T) {
 	infixTests := []struct {
 		input      string
-		leftValue  int64
+		leftValue  interface{}
 		operator   string
-		rightValue int64
+		rightValue interface{}
 	}{
+		{"ntiyiso == ntiyiso", true, "==", true},
+		{"ntiyiso != mavunwa", true, "!=", false},
+		{"mavunwa == mavunwa", false, "==", false},
 		{"5 + 5;", 5, "+", 5},
 		{"5 - 5;", 5, "-", 5},
 		{"5 * 5;", 5, "*", 5},
@@ -328,14 +361,14 @@ func TestParsingInfixExpressions(t *testing.T) {
 		if !ok {
 			t.Fatalf("exp is not ast.InfixExpression. got=%T", stmt.Expression)
 		}
-		if !testIntegerLiteral(t, exp.Left, tt.leftValue) {
+		if !testLiteralExpression(t, exp.Left, tt.leftValue) {
 			return
 		}
 		if exp.Operator != tt.operator {
 			t.Fatalf("exp.Operator is not '%s'. got=%s",
 				tt.operator, exp.Operator)
 		}
-		if !testIntegerLiteral(t, exp.Right, tt.rightValue) {
+		if !testLiteralExpression(t, exp.Right, tt.rightValue) {
 			return
 		}
 	}
@@ -346,6 +379,22 @@ func TestOperatorPrecedenceParsing(t *testing.T) {
 		input    string
 		expected string
 	}{
+		{
+			"ntiyiso",
+			"ntiyiso",
+		},
+		{
+			"mavunwa",
+			"mavunwa",
+		},
+		{
+			"3 > 5 == mavunwa",
+			"((3 > 5) == mavunwa)",
+		},
+		{
+			"3 < 5 == ntiyiso",
+			"((3 < 5) == ntiyiso)",
+		},
 		{
 			"-a * b",
 			"((-a) * b)",
