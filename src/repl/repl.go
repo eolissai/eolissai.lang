@@ -6,7 +6,7 @@ import (
 	"io"
 
 	"eolissai.lang/src/lexer"
-	"eolissai.lang/src/token"
+	"eolissai.lang/src/parser"
 )
 
 const PROMPT = ">>> "
@@ -22,11 +22,22 @@ func Start(in io.Reader, out io.Writer) {
 		}
 
 		line := scanner.Text()
+		l := lexer.NewLexer(line)
+		p := parser.NewParser(l)
 
-		analyser := lexer.NewLexer(line)
-
-		for tok := analyser.NextToken(); tok.Type != token.EOF; tok = analyser.NextToken() {
-			fmt.Printf("%+v\n", tok)
+		program := p.ParseProgram()
+		if len(p.Errors()) != 0 {
+			printParserErrors(out, p.Errors())
+			continue
 		}
+
+		io.WriteString(out, program.String())
+		io.WriteString(out, "\n")
+	}
+}
+
+func printParserErrors(out io.Writer, errors []string) {
+	for _, msg := range errors {
+		io.WriteString(out, "\t"+msg+"\n")
 	}
 }
