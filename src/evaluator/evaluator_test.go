@@ -68,25 +68,6 @@ func TestEvalBooleanExpression(t *testing.T) {
 	}
 }
 
-func TestBangOperator(t *testing.T) {
-	tests := []struct {
-		input    string
-		expected bool
-	}{
-		{"!ntiyiso", false},
-		{"!mavunwa", true},
-		{"!5", false},
-		{"!!ntiyiso", true},
-		{"!!mavunwa", false},
-		{"!!5", true},
-	}
-
-	for _, tt := range tests {
-		evaluated := testEval(tt.input)
-		testBooleanObject(t, evaluated, tt.expected)
-	}
-}
-
 func TestIfElseExpressions(t *testing.T) {
 	tests := []struct {
 		input    string
@@ -112,20 +93,31 @@ func TestIfElseExpressions(t *testing.T) {
 	}
 }
 
+func TestBangOperator(t *testing.T) {
+	tests := []struct {
+		input    string
+		expected bool
+	}{
+		{"!ntiyiso", false},
+		{"!mavunwa", true},
+		{"!5", false},
+		{"!!ntiyiso", true},
+		{"!!mavunwa", false},
+		{"!!5", true},
+	}
+
+	for _, tt := range tests {
+		evaluated := testEval(tt.input)
+		testBooleanObject(t, evaluated, tt.expected)
+	}
+}
+
 func testNullObject(t *testing.T, obj object.Object) bool {
 	if obj != NULL {
 		t.Errorf("object is not NULL. got=%T (%+v)", obj, obj)
 		return false
 	}
 	return true
-}
-
-func testEval(input string) object.Object {
-	l := lexer.NewLexer(input)
-	p := parser.NewParser(l)
-	program := p.ParseProgram()
-
-	return Eval(program)
 }
 
 func testIntegerObject(t *testing.T, obj object.Object, expected int64) bool {
@@ -155,4 +147,86 @@ func testBooleanObject(t *testing.T, obj object.Object, expected bool) bool {
 	}
 
 	return true
+}
+
+func TestReturnStatements(t *testing.T) {
+	tests := []struct {
+		input    string
+		expected int64
+	}{
+		{"thlelisa 10;", 10},
+		{"thlelisa 10; 9;", 10},
+		{"thlelisa 2 * 5; 9;", 10},
+		{"9; thlelisa 2 * 5; 9;", 10},
+	}
+
+	for _, tt := range tests {
+		evaluated := testEval(tt.input)
+		testIntegerObject(t, evaluated, tt.expected)
+	}
+}
+
+func TestErrorHandling(t *testing.T) {
+	tests := []struct {
+		input           string
+		expectedMessage string
+	}{
+		{
+			"5 + ntiyiso;",
+			"type mismatch: INTEGER + BOOLEAN",
+		},
+		{
+			"5 + ntiyiso; 5;",
+			"type mismatch: INTEGER + BOOLEAN",
+		},
+		{
+			"-ntiyiso",
+			"unknown operator: -BOOLEAN",
+		},
+		{
+			"ntiyiso + mavunwa;",
+			"unknown operator: BOOLEAN + BOOLEAN",
+		},
+		{
+			"5; ntiyiso + mavunwa; 5",
+			"unknown operator: BOOLEAN + BOOLEAN",
+		},
+		{
+			"if (10 > 1) { ntiyiso + mavunwa; }",
+			"unknown operator: BOOLEAN + BOOLEAN",
+		},
+		{
+			`
+if (10 > 1) {
+if (10 > 1) {
+return ntiyiso + mavunwa;
+}
+return 1;
+}
+`,
+			"unknown operator: BOOLEAN + BOOLEAN",
+		},
+	}
+
+	for _, tt := range tests {
+		evaluated := testEval(tt.input)
+		errObj, ok := evaluated.(*object.Error)
+		if !ok {
+			t.Errorf("no error object returned. got=%T(%+v)",
+				evaluated, evaluated)
+			continue
+		}
+		if errObj.Message != tt.expectedMessage {
+			t.Errorf("wrong error message. expected=%q, got=%q",
+				tt.expectedMessage, errObj.Message)
+		}
+	}
+}
+
+func testEval(input string) object.Object {
+	l := lexer.NewLexer(input)
+	p := parser.NewParser(l)
+	program := p.ParseProgram()
+
+	return Eval(program)
 }
